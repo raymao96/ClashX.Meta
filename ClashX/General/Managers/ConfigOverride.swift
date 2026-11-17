@@ -78,6 +78,9 @@ final class ConfigOverride {
         }
         yaml["mode"] = .init(mode.rawValue)
         yaml["log-level"] = .init(logLevel.rawValue)
+        yaml["external-ui"] = .init(ClashMetaConfig.dashboardPath() ?? "")
+        yaml["external-ui-url"] = .init(ClashMetaConfig.dashboardURL)
+        yaml["external-ui-name"] = nil
 
         applySnifferOverride(&yaml)
         applyTunOverride(&yaml)

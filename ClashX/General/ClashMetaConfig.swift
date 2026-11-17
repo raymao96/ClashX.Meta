@@ -9,24 +9,34 @@ import Yams
 class ClashMetaConfig: NSObject {
 	static let initRulePayload = "ClashXMetaInitConfigQWERTYUIOP".lowercased()
 
+    static let dashboardURL = "https://raw.githubusercontent.com/raymao96/Yacd-meta/gh-pages/dist.zip"
+
+    static func dashboardPath() -> String? {
+        guard let support = Paths.applicationSupportDirectory(),
+              let html = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "dashboard/yacd") else {
+            Logger.log("Dashboard resources unavailable", level: .error)
+            return nil
+        }
+        let destination = support.appendingPathComponent("dashboard/yacd", isDirectory: true)
+        let fm = FileManager.default
+        do {
+            if !fm.fileExists(atPath: destination.appendingPathComponent("index.html").path) {
+                if fm.fileExists(atPath: destination.path) {
+                    try fm.removeItem(at: destination)
+                }
+                try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.copyItem(at: html.deletingLastPathComponent(), to: destination)
+            }
+            return destination.path
+        } catch {
+            Logger.log("Dashboard initialization failed: \(error)", level: .error)
+            return nil
+        }
+    }
+
     struct Config: Codable {
-        var externalUI: String? = {
-			var subpath = "dashboard/"
-            
-            switch ConfigManager.webDashboard {
-            case .yacd:
-                subpath += "yacd"
-            case .metacubexd:
-                subpath += "xd"
-            case .zashboard:
-                subpath += "zashboard"
-            }
-            
-            guard let htmlPath = Bundle.main.path(forResource: "index", ofType: "html", inDirectory: subpath) else {
-                return nil
-            }
-            return URL(fileURLWithPath: htmlPath).deletingLastPathComponent().path
-        }()
+        var externalUI = ClashMetaConfig.dashboardPath()
+        var externalUIURL = ClashMetaConfig.dashboardURL
 
         var externalController = "127.0.0.1:9090"
         var externalControllerUnix: String?
@@ -60,6 +70,7 @@ class ClashMetaConfig: NSObject {
             case externalController = "external-controller",
                  externalControllerUnix = "external-controller-unix",
                  externalUI = "external-ui",
+                 externalUIURL = "external-ui-url",
                  mixedPort = "mixed-port",
                  port,
                  socksPort = "socks-port",

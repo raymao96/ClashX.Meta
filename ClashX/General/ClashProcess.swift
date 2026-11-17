@@ -291,8 +291,11 @@ actor ClashProcess {
 	}
 
 	private func generateInitConfig() async throws -> ClashMetaConfig.Config {
-		let paths = try await safePaths()
 		var config = await ClashMetaConfig.generateInitConfig()
+		var paths = try await safePaths()
+		if let dashboardPath = config.externalUI {
+			paths.append(dashboardPath)
+		}
 		config.safePaths = paths.joined(separator: ":")
 		config.updatePorts(await usedPorts() ?? "")
 		return config

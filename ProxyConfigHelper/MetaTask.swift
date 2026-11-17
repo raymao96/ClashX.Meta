@@ -233,7 +233,7 @@ class MetaTask: NSObject {
                 await state.appendLogs(messages)
 
                 for message in messages {
-                    if message.contains("External controller listen error:") || message.contains("External controller serve error:") {
+                    if message.hasPrefix("[fatal]") || message.contains("External controller listen error:") || message.contains("External controller serve error:") {
                         guard await state.markFinished() else { return }
                         continuation.yield(message)
                         continuation.finish()
