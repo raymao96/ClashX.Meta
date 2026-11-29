@@ -8,6 +8,7 @@ import SwiftUI
 
 struct ProxyRowView: View {
 	@ObservedObject var proxy: DBProxy
+	let groupName: String
 	let isSelectable: Bool
 	let isNow: Bool
 	let onSelect: () -> Void
@@ -81,7 +82,7 @@ struct ProxyRowView: View {
 		guard !isTesting else { return }
 		isTesting = true
 		defer { isTesting = false }
-		let delay = await ApiRequest.getProxyDelay(proxyName: proxy.name)
+		let delay = await ProxyHealthCheckManager.shared.getProxyDelay(proxyName: proxy.name, groupName: groupName)
 		proxy.delay = delay
 	}
 }

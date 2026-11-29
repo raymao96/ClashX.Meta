@@ -262,12 +262,12 @@ class ApiRequest {
         return mergedProxyInfo
     }
 
-    static func getProxyDelay(proxyName: String) async -> Int {
+    static func getProxyDelay(proxyName: String, url: String? = nil) async -> Int {
         do {
             let data = try await req(
                 "/proxies/\(proxyName.encoded)/delay",
                 method: .GET,
-                parameters: ["timeout": 2500, "url": ConfigManager.shared.benchMarkUrl]
+                parameters: ["timeout": 2500, "url": url ?? Settings.benchMarkUrl]
             )
             .validate()
             .responseData
@@ -277,12 +277,12 @@ class ApiRequest {
         }
     }
 
-    static func getGroupDelay(groupName: String) async -> [String: Int] {
+    static func getGroupDelay(groupName: String, url: String? = nil) async -> [String: Int] {
         do {
             return try await req(
                 "/group/\(groupName.encoded)/delay",
                 method: .GET,
-                parameters: ["timeout": 2500, "url": ConfigManager.shared.benchMarkUrl]
+                parameters: ["timeout": 2500, "url": url ?? Settings.benchMarkUrl]
             )
             .validate()
             .responseDecodable([String: Int].self)
