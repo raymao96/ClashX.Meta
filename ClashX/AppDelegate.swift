@@ -228,7 +228,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return state.runtime.tunActive ? .on : .off
     }
 	
+    @MainActor
     func setupData() {
+        ProxyManager.shared.startTunMonitor()
         ConfigManager.shared
             .showNetSpeedIndicatorObservable.skip(1)
             .bind { _ in
