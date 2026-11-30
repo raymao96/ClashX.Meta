@@ -109,15 +109,17 @@ class ApiRequest {
         }
     }
 
-    static func requestConfig() async -> ClashConfig? {
+    static func requestConfig(notifyOnFailure: Bool = true) async -> ClashConfig? {
         do {
             return try await req("/configs")
                 .validate()
                 .responseDecodable(ClashConfig.self)
         } catch {
             Logger.log(error.localizedDescription)
-            await MainActor.run {
-                UserNotificationCenter.shared.post(title: "Error", info: error.localizedDescription)
+            if notifyOnFailure {
+                await MainActor.run {
+                    UserNotificationCenter.shared.post(title: "Error", info: error.localizedDescription)
+                }
             }
             return nil
         }

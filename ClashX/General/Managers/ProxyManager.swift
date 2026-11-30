@@ -59,6 +59,8 @@ final class ProxyManager: NSObject {
 
     /// Monotonically increasing counter; stale TUN XPC completions are discarded.
     private var tunApplyGeneration: UInt64 = 0
+    private var tunOperations = 0
+    private var tunMonitorTask: Task<Void, Never>?
 
     var state: StateSnapshot {
         .init(intent: userIntent, runtime: runtimeState, suspend: suspendState)
@@ -121,6 +123,59 @@ final class ProxyManager: NSObject {
         let activeConfig = config ?? ConfigManager.shared.currentConfig
         let isActive = activeConfig?.tun.enable ?? false
         runtimeState.tunActive = isActive
+    }
+
+    func startTunMonitor() {
+        guard tunMonitorTask == nil else { return }
+        tunMonitorTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(seconds: 2)
+                guard !Task.isCancelled else { return }
+                await syncExternalTunChange()
+            }
+        }
+    }
+
+    private func syncExternalTunChange() async {
+        guard ConfigManager.shared.kernelState == .running,
+              ExitManager.shared.quitState == .idle, tunOperations == 0 else { return }
+        let generation = tunApplyGeneration
+        guard let config = await ApiRequest.requestConfig(notifyOnFailure: false),
+              generation == tunApplyGeneration, tunOperations == 0,
+              ConfigManager.shared.kernelState == .running,
+              ExitManager.shared.quitState == .idle,
+              config.tun.enable != runtimeState.tunActive else { return }
+
+        tunOperations += 1
+        defer { tunOperations -= 1 }
+        if config.tun.enable {
+            let shouldSuspend = await SSIDSuspendTool.shared.shouldSuspend()
+            guard generation == tunApplyGeneration, ExitManager.shared.quitState == .idle else { return }
+            if suspendState.isSuspended || shouldSuspend {
+                _ = await disableTun()
+                return
+            }
+        }
+
+        ConfigManager.shared.currentConfig = config
+        var newIntent = userIntent
+        newIntent.tunEnabled = config.tun.enable
+        newIntent.tunOverridden = true
+        setIntent(newIntent)
+        await applyExternalTunState(config.tun.enable)
+    }
+
+    private func applyExternalTunState(_ enabled: Bool) async {
+        tunApplyGeneration += 1
+        let generation = tunApplyGeneration
+        do {
+            try await PrivilegedHelperManager.shared.request(
+                ProxyConfigHelperMessages.UpdateTun(state: enabled, dns: ConfigManager.metaTunDNS))
+        } catch {
+            Logger.log("External UpdateTun(\(enabled)) failed: \(error.localizedDescription)", level: .warning)
+        }
+        guard generation == tunApplyGeneration else { return }
+        runtimeState.tunActive = enabled
     }
 
     func syncSystemProxyState() {
@@ -190,6 +245,9 @@ final class ProxyManager: NSObject {
     }
 
     func setTunEnabled(_ enabled: Bool) async {
+        tunOperations += 1
+        tunApplyGeneration += 1
+        defer { tunOperations -= 1 }
         if enabled {
             let allowed = await SSIDSuspendTool.shared.checkAndHandleOverride(
                 isTun: true, requestedEnable: enabled)
@@ -215,6 +273,9 @@ final class ProxyManager: NSObject {
 
     /// Reconcile all proxy states after config load, network change, or wakeup.
     func reconcileState() async {
+        tunOperations += 1
+        tunApplyGeneration += 1
+        defer { tunOperations -= 1 }
         await syncTunState()
         syncSystemProxyState()
 

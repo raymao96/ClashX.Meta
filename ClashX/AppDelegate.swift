@@ -228,7 +228,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return state.runtime.tunActive ? .on : .off
     }
 	
+    @MainActor
     func setupData() {
+        ProxyManager.shared.startTunMonitor()
         ConfigManager.shared
             .showNetSpeedIndicatorObservable.skip(1)
             .bind { _ in
@@ -652,9 +654,13 @@ extension AppDelegate {
 extension AppDelegate {
     @IBAction func actionSetTunMode(_ sender: NSMenuItem?) {
         let enable = tunModeMenuItem.state != .on
+        let previousState = ProxyManager.shared.runtimeState.tunActive
         tunModeMenuItem.isEnabled = false
         Task {
             await ProxyManager.shared.setTunEnabled(enable)
+            if ProxyManager.shared.runtimeState.tunActive != previousState {
+                DashboardManager.shared.reloadWebDashboard()
+            }
             tunModeMenuItem.isEnabled = true
         }
     }

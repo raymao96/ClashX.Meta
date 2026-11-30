@@ -56,6 +56,11 @@ class DashboardManager: NSObject {
 		}
 		clashWebWindowController?.showWindow(sender)
 	}
+
+	func reloadWebDashboard() {
+		// Yacd, MetaCubeXD and Zashboard each keep their own cached config.
+		(clashWebWindowController?.contentViewController as? ClashWebViewContoller)?.webview.reload()
+	}
 	
 }
 
