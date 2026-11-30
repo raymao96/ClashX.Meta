@@ -145,6 +145,7 @@ struct ProxyGroupCard: View {
 			ForEach(visibleProxies, id: \.name) { proxy in
 				ProxyRowView(
 					proxy: proxy,
+					groupName: proxyGroup.name,
 					isSelectable: isSelectable,
 					isNow: proxy.name == proxyGroup.now
 				) {
